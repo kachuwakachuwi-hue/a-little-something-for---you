@@ -1,0 +1,227 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A Little Something For You</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  overflow: hidden;
+  font-family: 'DM Sans', sans-serif;
+  color: #526d88;
+  background:
+    radial-gradient(circle at 20% 15%, #ffffff, transparent 38%),
+    radial-gradient(circle at 85% 85%, #d9ecff, transparent 38%),
+    linear-gradient(145deg, #f9fcff, #eaf5ff, #dceeff);
+}
+
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 15px 10px;
+}
+
+.heading { text-align: center; }
+
+.eyebrow {
+  font-size: 11px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: #8ba9c4;
+}
+
+h1 {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(23px, 5vw, 30px);
+  font-weight: 500;
+  margin: 7px 0;
+}
+
+#book-wrap {
+  width: 94vw;
+  height: 68vh;
+  min-height: 330px;
+  max-width: 440px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#book { margin: auto; }
+
+.page {
+  background: white;
+  overflow: hidden;
+}
+
+.page canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+}
+
+button {
+  border: 1px solid #c8dff2;
+  background: rgba(255,255,255,.85);
+  color: #587692;
+  border-radius: 30px;
+  padding: 10px 20px;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:active {
+  background: #e1f0ff;
+}
+
+#status {
+  font-size: 12px;
+  color: #7894af;
+  text-align: center;
+  min-height: 18px;
+}
+
+.hint {
+  font-size: 11px;
+  color: #91a9bf;
+}
+</style>
+</head>
+
+<body>
+<main class="shell">
+
+  <header class="heading">
+    <div class="eyebrow">A little birthday keepsake</div>
+    <h1>A Little Something For You</h1>
+  </header>
+
+  <div id="book-wrap">
+    <div id="book"></div>
+  </div>
+
+  <div class="controls">
+    <button id="prev">← Back</button>
+    <button id="next">Next →</button>
+  </div>
+
+  <div id="status">Loading your scrapbook…</div>
+  <div class="hint">Turn the pages to explore</div>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.min.js"></script>
+
+<script>
+const statusEl = document.getElementById('status');
+const bookEl = document.getElementById('book');
+const wrap = document.getElementById('book-wrap');
+
+let flipBook;
+
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+async function buildBook() {
+  try {
+    const pdf = await pdfjsLib.getDocument('scrapbook.pdf').promise;
+    const pages = [];
+
+    for (let p = 1; p <= pdf.numPages; p++) {
+      statusEl.textContent =
+        `Preparing page ${p} of ${pdf.numPages}…`;
+
+      const pdfPage = await pdf.getPage(p);
+      const base = pdfPage.getViewport({ scale: 1 });
+      const viewport = pdfPage.getViewport({
+        scale: 760 / base.width
+      });
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+
+      await pdfPage.render({
+        canvasContext: canvas.getContext('2d'),
+        viewport
+      }).promise;
+
+      const pageDiv = document.createElement('div');
+      pageDiv.className = 'page';
+      pageDiv.appendChild(canvas);
+      pages.push(pageDiv);
+    }
+
+    const firstPage = await pdf.getPage(1);
+    const firstViewport = firstPage.getViewport({ scale: 1 });
+    const aspect = firstViewport.width / firstViewport.height;
+
+    const availableH = Math.min(
+      wrap.clientHeight, window.innerHeight * .68
+    );
+    const availableW = Math.min(wrap.clientWidth, 440);
+
+    let pageH = availableH;
+    let pageW = pageH * aspect;
+
+    if (pageW > availableW) {
+      pageW = availableW;
+      pageH = pageW / aspect;
+    }
+
+    flipBook = new St.PageFlip(bookEl, {
+      width: Math.round(pageW),
+      height: Math.round(pageH),
+      size: 'fixed',
+      showCover: true,
+      usePortrait: true,
+      flippingTime: 900,
+      maxShadowOpacity: .25,
+      drawShadow: true,
+      mobileScrollSupport: false
+    });
+
+    flipBook.loadFromHTML(pages);
+
+    statusEl.textContent =
+      `Your scrapbook · ${pdf.numPages} pages`;
+
+  } catch (error) {
+    console.error(error);
+    statusEl.textContent =
+      'Could not load scrapbook. Check scrapbook.pdf is uploaded.';
+  }
+}
+
+document.getElementById('prev').onclick = () => {
+  if (flipBook) flipBook.flipPrev();
+};
+
+document.getElementById('next').onclick = () => {
+  if (flipBook) flipBook.flipNext();
+};
+
+buildBook();
+</script>
+</body>
+</html>
