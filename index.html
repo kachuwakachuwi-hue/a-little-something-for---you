@@ -628,6 +628,34 @@ async function start() {
 
     pdf = await pdfjsLib.getDocument("scrapbook.pdf").promise;
 
+    // Calculate book size before rendering the cover
+
+    const first = await pdf.getPage(1);
+    const base = first.getViewport({ scale: 1 });
+
+    const aspect = base.width / base.height;
+
+    const availableWidth = window.innerWidth * .94;
+    const availableHeight = window.innerHeight * .72;
+
+    pageWidth = Math.min(
+      availableWidth / 2,
+      availableHeight * aspect
+    );
+
+    pageHeight = pageWidth / aspect;
+
+    views = makeViews(pdf.numPages);
+    viewIndex = 0;
+
+    // Render the front cover first
+
+    const frontCover = await renderPage(1);
+
+    // Show the book only when the cover is ready
+
+    displayView(0, null, frontCover);
+
     document.getElementById("loading").style.display = "none";
 
     book.style.display = "flex";
@@ -635,8 +663,6 @@ async function start() {
     document.getElementById("controls").style.display = "flex";
 
     musicBtn.style.display = "block";
-
-    await resizeBook();
 
   } catch (error) {
 
