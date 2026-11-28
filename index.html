@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title></title>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
 <style>
@@ -13,12 +14,12 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: radial-gradient(circle, #f2faff, #c6e1f3);
+  background: radial-gradient(circle, #eaf7ff, #c5e2f5);
   display: flex;
-  align-items: center;
   justify-content: center;
-  font-family: Arial, sans-serif;
+  align-items: center;
   overflow: hidden;
+  font-family: Arial, sans-serif;
 }
 
 #app {
@@ -27,7 +28,7 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 15px;
 }
 
 #loading {
@@ -37,32 +38,22 @@ body {
 
 #book {
   display: flex;
-  position: relative;
-  perspective: 1800px;
-  background: #fff;
-  box-shadow: 0 12px 35px #597d9830;
   overflow: hidden;
+  background: #fff;
+  box-shadow: 0 12px 35px #55758e30;
   transform-style: preserve-3d;
 }
 
 .page {
-  display: block;
-  flex: 1 1 50%;
+  flex: 1;
   min-width: 0;
   height: 100%;
-  background: white;
   overflow: hidden;
-}
-
-.page canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: fill;
+  background: white;
 }
 
 #leftPage {
-  border-right: 1px solid #d9e3e9;
+  border-right: 1px solid #d4e0e8;
 }
 
 #book.single #leftPage {
@@ -70,35 +61,40 @@ body {
 }
 
 #book.single #rightPage {
-  flex: 0 0 50%;
-  margin: auto;
-  border: none;
+  width: 100%;
+  flex: 1;
+}
+
+.page canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 #book.turning {
-  animation: pageTurn 420ms ease-in-out;
+  animation: turn 400ms ease;
 }
 
-@keyframes pageTurn {
-  0% { transform: rotateY(0deg); }
-  45% { transform: rotateY(-5deg); }
-  100% { transform: rotateY(0deg); }
+@keyframes turn {
+  0% { transform: perspective(1200px) rotateY(0); }
+  50% { transform: perspective(1200px) rotateY(-5deg); }
+  100% { transform: perspective(1200px) rotateY(0); }
 }
 
 #controls {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 24px;
+  gap: 22px;
 }
 
 button {
-  border: 1px solid #b9d3e4;
-  background: #ffffffbb;
-  color: #52738d;
-  border-radius: 22px;
-  padding: 9px 23px;
-  font-size: 14px;
+  border: 1px solid #a9c9df;
+  background: #f8fcffdd;
+  color: #456c89;
+  border-radius: 25px;
+  padding: 10px 22px;
+  font-size: 15px;
   cursor: pointer;
 }
 
@@ -107,53 +103,43 @@ button:disabled {
 }
 
 #counter {
-  color: #5d7c94;
+  color: #55758e;
   font-size: 12px;
 }
 
 #error {
   display: none;
-  color: #59758a;
+  color: #55758e;
   padding: 20px;
   text-align: center;
 }
 
-@media (orientation: portrait) {
-  #app::after {
-    content: "Please turn your phone sideways to open the scrapbook";
-    color: #55758e;
-    font-size: 13px;
-    text-align: center;
-    padding: 0 20px;
-  }
-
-  #book, #controls, #counter {
-    display: none !important;
-  }
-}
 </style>
 </head>
 
 <body>
 <div id="app">
+
   <div id="loading">Opening your scrapbook...</div>
 
   <div id="book" style="display:none">
     <div class="page" id="leftPage">
       <canvas id="leftCanvas"></canvas>
     </div>
+
     <div class="page" id="rightPage">
       <canvas id="rightCanvas"></canvas>
     </div>
   </div>
 
   <div id="controls" style="display:none">
-    <button id="backBtn">Back</button>
-    <button id="nextBtn">Next</button>
+    <button id="backBtn">← Back</button>
+    <button id="nextBtn">Next →</button>
   </div>
 
   <div id="counter"></div>
   <div id="error"></div>
+
 </div>
 
 <script>
@@ -163,33 +149,42 @@ pdfjsLib.GlobalWorkerOptions.workerSrc =
 let pdf;
 let views = [];
 let viewIndex = 0;
-let busy = false;
 let pageWidth = 0;
 let pageHeight = 0;
+let busy = false;
+let portrait = false;
 
 const book = document.getElementById("book");
 const leftCanvas = document.getElementById("leftCanvas");
 const rightCanvas = document.getElementById("rightCanvas");
 
-function makeViews(total) {
-  const result = [{ left: null, right: 1 }];
+function makeViews(total, isPortrait) {
+  const result = [];
 
-  for (let page = 2; page <= total - 1; page += 2) {
-    result.push({
-      left: page,
-      right: page + 1 <= total ? page + 1 : null
-    });
-  }
+  if (isPortrait) {
+    for (let p = 1; p <= total; p++) {
+      result.push({ left: null, right: p });
+    }
+  } else {
+    result.push({ left: null, right: 1 });
 
-  if (total > 1 && total % 2 === 0) {
-    result.push({ left: null, right: total });
+    for (let p = 2; p < total; p += 2) {
+      result.push({
+        left: p,
+        right: p + 1 <= total ? p + 1 : null
+      });
+    }
+
+    if (total > 1 && total % 2 === 0) {
+      result.push({ left: null, right: total });
+    }
   }
 
   return result;
 }
 
-async function renderPage(pageNumber, canvas) {
-  const page = await pdf.getPage(pageNumber);
+async function renderPage(number, canvas) {
+  const page = await pdf.getPage(number);
   const base = page.getViewport({ scale: 1 });
 
   const scale = Math.min(
@@ -212,44 +207,50 @@ async function renderPage(pageNumber, canvas) {
   }).promise;
 }
 
+function clearCanvas(canvas) {
+  const context = canvas.getContext("2d");
+  context.clearRect(0, 0, canvas.width, canvas.height);
+}
+
 async function drawView(index) {
   const view = views[index];
 
-  book.classList.toggle("single", !view.left || !view.right);
+  book.classList.toggle("single", !view.left);
+  book.classList.toggle("spread", !!view.left);
 
   if (view.left) {
     await renderPage(view.left, leftCanvas);
-    leftCanvas.parentElement.style.visibility = "visible";
   } else {
-    leftCanvas.getContext("2d").clearRect(
-      0, 0, leftCanvas.width, leftCanvas.height
-    );
+    clearCanvas(leftCanvas);
   }
 
   if (view.right) {
     await renderPage(view.right, rightCanvas);
-    rightCanvas.parentElement.style.visibility = "visible";
+  } else {
+    clearCanvas(rightCanvas);
   }
 
-  const label = view.left && view.right
+  const label = view.left
     ? view.left + "–" + view.right
-    : "Cover";
+    : view.right;
 
   document.getElementById("counter").textContent =
-    label + "  •  " + (index + 1) + " / " + views.length;
+    label + "  /  " + pdf.numPages;
 
   document.getElementById("backBtn").disabled = index === 0;
   document.getElementById("nextBtn").disabled =
     index === views.length - 1;
 }
 
-async function changeView(direction) {
+async function changePage(direction) {
   if (busy) return;
 
   const target = viewIndex + direction;
+
   if (target < 0 || target >= views.length) return;
 
   busy = true;
+
   book.classList.remove("turning");
   void book.offsetWidth;
   book.classList.add("turning");
@@ -264,55 +265,84 @@ async function changeView(direction) {
   setTimeout(() => {
     book.classList.remove("turning");
     busy = false;
-  }, 420);
+  }, 400);
 }
 
-document.getElementById("backBtn").onclick = () => changeView(-1);
-document.getElementById("nextBtn").onclick = () => changeView(1);
+document.getElementById("backBtn").onclick =
+  () => changePage(-1);
 
-let touchStartX = 0;
+document.getElementById("nextBtn").onclick =
+  () => changePage(1);
+
+let startX = 0;
 
 book.addEventListener("touchstart", event => {
-  touchStartX = event.changedTouches[0].screenX;
+  startX = event.changedTouches[0].screenX;
 }, { passive: true });
 
 book.addEventListener("touchend", event => {
-  const distance = event.changedTouches[0].screenX - touchStartX;
-  if (distance < -50) changeView(1);
-  if (distance > 50) changeView(-1);
+  const difference =
+    event.changedTouches[0].screenX - startX;
+
+  if (difference < -50) changePage(1);
+  if (difference > 50) changePage(-1);
 }, { passive: true });
+
+document.addEventListener("keydown", event => {
+  if (event.key === "ArrowRight") changePage(1);
+  if (event.key === "ArrowLeft") changePage(-1);
+});
+
+async function resizeBook() {
+  if (!pdf || busy) return;
+
+  const first = await pdf.getPage(1);
+  const base = first.getViewport({ scale: 1 });
+
+  portrait = window.innerHeight > window.innerWidth;
+
+  const aspect = base.width / base.height;
+
+  if (portrait) {
+    pageWidth = Math.min(
+      window.innerWidth * 0.92,
+      window.innerHeight * 0.72 * aspect
+    );
+    pageHeight = pageWidth / aspect;
+  } else {
+    pageWidth = Math.min(
+      window.innerWidth * 0.46,
+      window.innerHeight * 0.78 * aspect
+    );
+    pageHeight = pageWidth / aspect;
+  }
+
+  book.style.width =
+    (portrait ? pageWidth : pageWidth * 2) + "px";
+
+  book.style.height = pageHeight + "px";
+
+  views = makeViews(pdf.numPages, portrait);
+  viewIndex = 0;
+
+  await drawView(viewIndex);
+}
 
 async function start() {
   try {
     pdf = await pdfjsLib.getDocument("scrapbook.pdf").promise;
 
-    const firstPage = await pdf.getPage(1);
-    const base = firstPage.getViewport({ scale: 1 });
-    const aspect = base.width / base.height;
-
-    const maxHeight = window.innerHeight * 0.78;
-    const maxSpreadWidth = window.innerWidth * 0.92;
-
-    pageHeight = Math.min(
-      maxHeight,
-      maxSpreadWidth / (2 * aspect)
-    );
-    pageWidth = pageHeight * aspect;
-
-    book.style.width = (pageWidth * 2) + "px";
-    book.style.height = pageHeight + "px";
-
-    views = makeViews(pdf.numPages);
+    await resizeBook();
 
     document.getElementById("loading").style.display = "none";
     book.style.display = "flex";
     document.getElementById("controls").style.display = "flex";
 
-    await drawView(0);
-
   } catch (error) {
     console.error(error);
+
     document.getElementById("loading").style.display = "none";
+
     const message = document.getElementById("error");
     message.style.display = "block";
     message.textContent =
@@ -321,6 +351,16 @@ async function start() {
 }
 
 start();
+
+let resizeTimer;
+
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    resizeBook();
+  }, 300);
+});
 </script>
+
 </body>
 </html>
