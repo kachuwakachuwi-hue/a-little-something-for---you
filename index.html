@@ -4,6 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+
 <title></title>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -113,39 +114,56 @@ body {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 20px;
+  gap: 28px;
 }
 
-button {
+.arrow-btn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border: 1px solid #a9c9df;
+  border-radius: 50%;
+  background: #f8fcff;
+  color: #5b91b5;
+  font-size: 29px;
+  font-family: Arial, sans-serif;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 3px 9px #55758e20;
+  transition: background .2s, transform .2s;
+}
+
+.arrow-btn:hover {
+  background: #e4f3fc;
+  transform: scale(1.08);
+}
+
+.arrow-btn:active {
+  transform: scale(.94);
+}
+
+.arrow-btn:disabled {
+  opacity: .3;
+  cursor: default;
+  transform: none;
+}
+
+#musicBtn {
   border: 1px solid #a9c9df;
   background: #f8fcff;
   color: #456c89;
   border-radius: 25px;
-  padding: 10px 24px;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: .35;
-}
-
-#musicBtn {
   padding: 9px 22px;
   font-size: 13px;
+  cursor: pointer;
 }
 
 #counter {
   color: #55758e;
   font-size: 12px;
-}
-
-#orientationNote {
-  color: #6b879c;
-  font-size: 11px;
-  text-align: center;
-  letter-spacing: .2px;
-  max-width: 90%;
 }
 
 @media (max-height: 420px) {
@@ -154,12 +172,14 @@ button:disabled {
     padding: 5px;
   }
 
-  button {
-    padding: 7px 18px;
+  .arrow-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 25px;
   }
 
-  #orientationNote {
-    font-size: 10px;
+  #musicBtn {
+    padding: 7px 18px;
   }
 }
 </style>
@@ -181,8 +201,13 @@ button:disabled {
   </div>
 
   <div id="controls" style="display:none">
-    <button id="backBtn">← Back</button>
-    <button id="nextBtn">Next →</button>
+    <button class="arrow-btn" id="backBtn"
+            aria-label="Previous pages"
+            title="Previous pages">‹</button>
+
+    <button class="arrow-btn" id="nextBtn"
+            aria-label="Next pages"
+            title="Next pages">›</button>
   </div>
 
   <button id="musicBtn" style="display:none">
@@ -196,10 +221,6 @@ button:disabled {
   </audio>
 
   <div id="counter"></div>
-
-  <div id="orientationNote">
-    For the best viewing experience, please rotate your device to landscape.
-  </div>
 
   <div id="error" style="display:none"></div>
 </div>
@@ -226,8 +247,10 @@ const musicBtn = document.getElementById("musicBtn");
 function makeViews(total) {
   const result = [];
 
+  // Front cover
   result.push({ left: null, right: 1 });
 
+  // Inside double-page spreads
   for (let p = 2; p <= total - 2; p += 2) {
     result.push({
       left: p,
@@ -235,6 +258,7 @@ function makeViews(total) {
     });
   }
 
+  // Back cover
   if (total > 1) {
     result.push({
       left: null,
@@ -300,7 +324,9 @@ async function drawView(index) {
   document.getElementById("counter").textContent =
     label + "  •  " + (index + 1) + " / " + views.length;
 
-  document.getElementById("backBtn").disabled = index === 0;
+  document.getElementById("backBtn").disabled =
+    index === 0;
+
   document.getElementById("nextBtn").disabled =
     index === views.length - 1;
 }
@@ -334,6 +360,7 @@ async function changePage(direction) {
   }, 430);
 }
 
+// Arrow button navigation only
 document.getElementById("backBtn").onclick =
   () => changePage(-1);
 
@@ -356,24 +383,13 @@ musicBtn.onclick = async () => {
   }
 };
 
-music.addEventListener("ended", () => {
+music.addEventListener("pause", () => {
   musicBtn.textContent = "♫ Play Music";
 });
 
-// Swipe navigation
-let touchStartX = 0;
-
-book.addEventListener("touchstart", event => {
-  touchStartX = event.changedTouches[0].screenX;
-}, { passive: true });
-
-book.addEventListener("touchend", event => {
-  const distance =
-    event.changedTouches[0].screenX - touchStartX;
-
-  if (distance < -50) changePage(1);
-  if (distance > 50) changePage(-1);
-}, { passive: true });
+music.addEventListener("play", () => {
+  musicBtn.textContent = "♫ Pause Music";
+});
 
 // Keyboard navigation
 document.addEventListener("keydown", event => {
@@ -440,5 +456,4 @@ window.addEventListener("resize", () => {
 });
 </script>
 </body>
-  </html>
-  
+</html>
