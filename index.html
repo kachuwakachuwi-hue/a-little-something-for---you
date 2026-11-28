@@ -9,28 +9,27 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
 <style>
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
   min-height: 100vh;
-  background: radial-gradient(circle, #eaf7ff, #c5e1f3);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  overflow: hidden;
+  background: radial-gradient(circle, #eff9ff, #c7e2f3);
   font-family: Arial, sans-serif;
+  overflow: hidden;
 }
 
 #app {
   width: 100%;
-  min-height: 100vh;
+  height: 100vh;
   display: flex;
   flex-direction: column;
-  justify-content: center;
   align-items: center;
-  gap: 14px;
-  padding: 10px 0;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px;
 }
 
 #loading, #error {
@@ -41,17 +40,18 @@ body {
 
 #book {
   display: flex;
+  position: relative;
   overflow: hidden;
   background: transparent;
   box-shadow: 0 12px 35px #55758e30;
-  transform-style: preserve-3d;
-  transition: width .25s ease;
+  flex-shrink: 0;
 }
 
 .page {
+  width: 50%;
+  height: 100%;
   flex: 0 0 50%;
   min-width: 0;
-  height: 100%;
   overflow: hidden;
   background: transparent;
 }
@@ -65,8 +65,8 @@ body {
 }
 
 #book.single #rightPage {
-  flex: 0 0 100%;
   width: 100%;
+  flex: 0 0 100%;
 }
 
 .page canvas {
@@ -75,21 +75,45 @@ body {
   height: 100%;
 }
 
-#book.turning {
-  animation: turn .42s ease-in-out;
+#rightPage.turn-next {
+  animation: turnNext .42s ease-in-out;
 }
 
-@keyframes turn {
-  0% { transform: perspective(1200px) rotateY(0deg); }
-  45% { transform: perspective(1200px) rotateY(-7deg); }
-  100% { transform: perspective(1200px) rotateY(0deg); }
+#rightPage.turn-back {
+  animation: turnBack .42s ease-in-out;
+}
+
+@keyframes turnNext {
+  0% {
+    transform: perspective(1000px) rotateY(0);
+  }
+  50% {
+    transform: perspective(1000px) rotateY(-12deg);
+    filter: brightness(.88);
+  }
+  100% {
+    transform: perspective(1000px) rotateY(0);
+  }
+}
+
+@keyframes turnBack {
+  0% {
+    transform: perspective(1000px) rotateY(0);
+  }
+  50% {
+    transform: perspective(1000px) rotateY(12deg);
+    filter: brightness(.88);
+  }
+  100% {
+    transform: perspective(1000px) rotateY(0);
+  }
 }
 
 #controls {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 22px;
+  gap: 20px;
 }
 
 button {
@@ -97,7 +121,7 @@ button {
   background: #f8fcff;
   color: #456c89;
   border-radius: 25px;
-  padding: 10px 23px;
+  padding: 10px 24px;
   font-size: 14px;
   cursor: pointer;
 }
@@ -106,14 +130,37 @@ button:disabled {
   opacity: .35;
 }
 
+#musicBtn {
+  padding: 9px 22px;
+  font-size: 13px;
+}
+
 #counter {
   color: #55758e;
   font-size: 12px;
 }
 
+#orientationNote {
+  color: #6b879c;
+  font-size: 11px;
+  text-align: center;
+  letter-spacing: .2px;
+  max-width: 90%;
+}
+
 @media (max-height: 420px) {
-  #app { gap: 7px; }
-  button { padding: 7px 18px; }
+  #app {
+    gap: 6px;
+    padding: 5px;
+  }
+
+  button {
+    padding: 7px 18px;
+  }
+
+  #orientationNote {
+    font-size: 10px;
+  }
 }
 </style>
 </head>
@@ -127,6 +174,7 @@ button:disabled {
     <div class="page" id="leftPage">
       <canvas id="leftCanvas"></canvas>
     </div>
+
     <div class="page" id="rightPage">
       <canvas id="rightCanvas"></canvas>
     </div>
@@ -137,9 +185,23 @@ button:disabled {
     <button id="nextBtn">Next →</button>
   </div>
 
-  <div id="counter"></div>
-  <div id="error" style="display:none"></div>
+  <button id="musicBtn" style="display:none">
+    ♫ Play Music
+  </button>
 
+  <audio id="backgroundMusic"
+         src="birthday-music.mp3"
+         loop
+         preload="auto">
+  </audio>
+
+  <div id="counter"></div>
+
+  <div id="orientationNote">
+    For the best viewing experience, please rotate your device to landscape.
+  </div>
+
+  <div id="error" style="display:none"></div>
 </div>
 
 <script>
@@ -152,33 +214,32 @@ let viewIndex = 0;
 let pageWidth = 0;
 let pageHeight = 0;
 let busy = false;
-let portrait = false;
 
 const book = document.getElementById("book");
 const leftCanvas = document.getElementById("leftCanvas");
 const rightCanvas = document.getElementById("rightCanvas");
+const rightPage = document.getElementById("rightPage");
 
-function makeViews(total, isPortrait) {
+const music = document.getElementById("backgroundMusic");
+const musicBtn = document.getElementById("musicBtn");
+
+function makeViews(total) {
   const result = [];
 
-  if (isPortrait) {
-    for (let p = 1; p <= total; p++) {
-      result.push({ left: null, right: p });
-    }
-    return result;
-  }
-
-  // Single front cover
   result.push({ left: null, right: 1 });
 
-  // All inside pages in double-page spreads
   for (let p = 2; p <= total - 2; p += 2) {
-    result.push({ left: p, right: p + 1 });
+    result.push({
+      left: p,
+      right: p + 1
+    });
   }
 
-  // Single back cover
   if (total > 1) {
-    result.push({ left: null, right: total });
+    result.push({
+      left: null,
+      right: total
+    });
   }
 
   return result;
@@ -186,25 +247,26 @@ function makeViews(total, isPortrait) {
 
 async function renderPage(number, canvas) {
   const page = await pdf.getPage(number);
-  const viewport = page.getViewport({ scale: 1 });
+  const base = page.getViewport({ scale: 1 });
 
   const scale = Math.min(
-    pageWidth / viewport.width,
-    pageHeight / viewport.height
+    pageWidth / base.width,
+    pageHeight / base.height
   );
 
-  const scaled = page.getViewport({ scale });
+  const viewport = page.getViewport({ scale });
   const ratio = window.devicePixelRatio || 1;
 
-  canvas.width = Math.round(scaled.width * ratio);
-  canvas.height = Math.round(scaled.height * ratio);
+  canvas.width = Math.round(viewport.width * ratio);
+  canvas.height = Math.round(viewport.height * ratio);
 
   const context = canvas.getContext("2d");
+
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
 
   await page.render({
     canvasContext: context,
-    viewport: scaled
+    viewport: viewport
   }).promise;
 }
 
@@ -216,11 +278,11 @@ function clearCanvas(canvas) {
 async function drawView(index) {
   const view = views[index];
 
-  const isSingle = !view.left;
+  book.classList.toggle("single", !view.left);
 
-  book.classList.toggle("single", isSingle);
   book.style.width =
-    (isSingle ? pageWidth : pageWidth * 2) + "px";
+    (view.left ? pageWidth * 2 : pageWidth) + "px";
+
   book.style.height = pageHeight + "px";
 
   if (view.left) {
@@ -229,11 +291,7 @@ async function drawView(index) {
     clearCanvas(leftCanvas);
   }
 
-  if (view.right) {
-    await renderPage(view.right, rightCanvas);
-  } else {
-    clearCanvas(rightCanvas);
-  }
+  await renderPage(view.right, rightCanvas);
 
   const label = view.left
     ? view.left + "–" + view.right
@@ -251,13 +309,17 @@ async function changePage(direction) {
   if (busy) return;
 
   const target = viewIndex + direction;
+
   if (target < 0 || target >= views.length) return;
 
   busy = true;
 
-  book.classList.remove("turning");
-  void book.offsetWidth;
-  book.classList.add("turning");
+  rightPage.classList.remove("turn-next", "turn-back");
+  void rightPage.offsetWidth;
+
+  rightPage.classList.add(
+    direction > 0 ? "turn-next" : "turn-back"
+  );
 
   try {
     await drawView(target);
@@ -267,9 +329,9 @@ async function changePage(direction) {
   }
 
   setTimeout(() => {
-    book.classList.remove("turning");
+    rightPage.classList.remove("turn-next", "turn-back");
     busy = false;
-  }, 420);
+  }, 430);
 }
 
 document.getElementById("backBtn").onclick =
@@ -278,6 +340,27 @@ document.getElementById("backBtn").onclick =
 document.getElementById("nextBtn").onclick =
   () => changePage(1);
 
+// Music play and pause
+musicBtn.onclick = async () => {
+  if (music.paused) {
+    try {
+      await music.play();
+      musicBtn.textContent = "♫ Pause Music";
+    } catch (error) {
+      musicBtn.textContent = "Unable to Play Music";
+      console.error(error);
+    }
+  } else {
+    music.pause();
+    musicBtn.textContent = "♫ Play Music";
+  }
+};
+
+music.addEventListener("ended", () => {
+  musicBtn.textContent = "♫ Play Music";
+});
+
+// Swipe navigation
 let touchStartX = 0;
 
 book.addEventListener("touchstart", event => {
@@ -292,6 +375,7 @@ book.addEventListener("touchend", event => {
   if (distance > 50) changePage(-1);
 }, { passive: true });
 
+// Keyboard navigation
 document.addEventListener("keydown", event => {
   if (event.key === "ArrowRight") changePage(1);
   if (event.key === "ArrowLeft") changePage(-1);
@@ -300,27 +384,21 @@ document.addEventListener("keydown", event => {
 async function resizeBook() {
   if (!pdf || busy) return;
 
-  portrait = window.innerHeight > window.innerWidth;
-
   const first = await pdf.getPage(1);
   const base = first.getViewport({ scale: 1 });
   const aspect = base.width / base.height;
 
-  if (portrait) {
-    pageWidth = Math.min(
-      window.innerWidth * .92,
-      window.innerHeight * .72 * aspect
-    );
-    pageHeight = pageWidth / aspect;
-  } else {
-    pageHeight = Math.min(
-      window.innerHeight * .76,
-      window.innerWidth * .92 / (2 * aspect)
-    );
-    pageWidth = pageHeight * aspect;
-  }
+  const availableWidth = window.innerWidth * .94;
+  const availableHeight = window.innerHeight * .72;
 
-  views = makeViews(pdf.numPages, portrait);
+  pageWidth = Math.min(
+    availableWidth / 2,
+    availableHeight * aspect
+  );
+
+  pageHeight = pageWidth / aspect;
+
+  views = makeViews(pdf.numPages);
   viewIndex = 0;
 
   await drawView(0);
@@ -333,17 +411,19 @@ async function start() {
     document.getElementById("loading").style.display = "none";
     book.style.display = "flex";
     document.getElementById("controls").style.display = "flex";
+    musicBtn.style.display = "block";
 
     await resizeBook();
 
   } catch (error) {
     console.error(error);
+
     document.getElementById("loading").style.display = "none";
 
     const message = document.getElementById("error");
     message.style.display = "block";
     message.textContent =
-      "Couldn't open the scrapbook. Please refresh and try again.";
+      "Unable to open the scrapbook. Please refresh and try again.";
   }
 }
 
@@ -353,10 +433,12 @@ let resizeTimer;
 
 window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
+
   resizeTimer = setTimeout(() => {
     resizeBook();
   }, 350);
 });
 </script>
 </body>
-</html>
+  </html>
+  
