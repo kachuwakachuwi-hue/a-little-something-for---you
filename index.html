@@ -269,7 +269,8 @@ function makeViews(total) {
   return result;
 }
 
-async function renderPage(number, canvas) {
+// Render PDF page into a temporary canvas
+async function renderPage(number) {
   const page = await pdf.getPage(number);
   const base = page.getViewport({ scale: 1 });
 
@@ -281,10 +282,12 @@ async function renderPage(number, canvas) {
   const viewport = page.getViewport({ scale });
   const ratio = window.devicePixelRatio || 1;
 
-  canvas.width = Math.round(viewport.width * ratio);
-  canvas.height = Math.round(viewport.height * ratio);
+  const tempCanvas = document.createElement("canvas");
 
-  const context = canvas.getContext("2d");
+  tempCanvas.width = Math.round(viewport.width * ratio);
+  tempCanvas.height = Math.round(viewport.height * ratio);
+
+  const context = tempCanvas.getContext("2d");
 
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
 
@@ -292,15 +295,50 @@ async function renderPage(number, canvas) {
     canvasContext: context,
     viewport: viewport
   }).promise;
+
+  return tempCanvas;
+}
+
+// Display completed canvas
+function showCanvas(source, destination) {
+  destination.width = source.width;
+  destination.height = source.height;
+
+  const context = destination.getContext("2d");
+
+  context.clearRect(
+    0, 0,
+    destination.width,
+    destination.height
+  );
+
+  context.drawImage(source, 0, 0);
 }
 
 function clearCanvas(canvas) {
   const context = canvas.getContext("2d");
-  context.clearRect(0, 0, canvas.width, canvas.height);
+
+  context.clearRect(
+    0, 0,
+    canvas.width,
+    canvas.height
+  );
 }
 
+// Render both pages together
 async function drawView(index) {
   const view = views[index];
+
+  const leftPromise = view.left
+    ? renderPage(view.left)
+    : Promise.resolve(null);
+
+  const rightPromise = renderPage(view.right);
+
+  const [leftResult, rightResult] = await Promise.all([
+    leftPromise,
+    rightPromise
+  ]);
 
   book.classList.toggle("single", !view.left);
 
@@ -309,13 +347,13 @@ async function drawView(index) {
 
   book.style.height = pageHeight + "px";
 
-  if (view.left) {
-    await renderPage(view.left, leftCanvas);
+  if (leftResult) {
+    showCanvas(leftResult, leftCanvas);
   } else {
     clearCanvas(leftCanvas);
   }
 
-  await renderPage(view.right, rightCanvas);
+  showCanvas(rightResult, rightCanvas);
 
   const label = view.left
     ? view.left + "–" + view.right
@@ -425,8 +463,11 @@ async function start() {
     pdf = await pdfjsLib.getDocument("scrapbook.pdf").promise;
 
     document.getElementById("loading").style.display = "none";
+
     book.style.display = "flex";
+
     document.getElementById("controls").style.display = "flex";
+
     musicBtn.style.display = "block";
 
     await resizeBook();
@@ -437,7 +478,9 @@ async function start() {
     document.getElementById("loading").style.display = "none";
 
     const message = document.getElementById("error");
+
     message.style.display = "block";
+
     message.textContent =
       "Unable to open the scrapbook. Please refresh and try again.";
   }
@@ -456,4 +499,5 @@ window.addEventListener("resize", () => {
 });
 </script>
 </body>
-</html>
+  </html>
+  
