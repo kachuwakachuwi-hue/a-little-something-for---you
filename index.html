@@ -1,271 +1,280 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#dceeff">
-<title> </title>
+<title></title>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.min.js"></script>
 
 <style>
 * {
   box-sizing: border-box;
-  margin: 0;
-  padding: 0;
 }
 
 body {
+  margin: 0;
   min-height: 100vh;
-  background:
-    radial-gradient(ellipse at 50% 40%, #f7fbff 0%, transparent 60%),
-    linear-gradient(145deg, #e9f4ff, #cfdef3);
-  font-family: Georgia, serif;
-  overflow-x: hidden;
-  color: #506a88;
-}
-
-main {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 24px 12px;
-  gap: 20px;
-}
-
-.book-area {
-  width: 100%;
+  background: radial-gradient(circle, #f4faff, #c8e3f5);
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 300px;
-}
-
-#book {
-  margin: auto;
-}
-
-.page {
-  background: #fff;
+  font-family: sans-serif;
   overflow: hidden;
 }
 
-.page canvas {
-  display: block;
+#app {
   width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.loader {
   text-align: center;
-  font-family: Arial, sans-serif;
-  font-size: 13px;
-  color: #7890ac;
-  letter-spacing: 1px;
 }
 
-.spinner {
-  width: 28px;
-  height: 28px;
-  margin: 0 auto 14px;
-  border: 2px solid #d3e5fa;
-  border-top-color: #8bb8e6;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+#loading {
+  color: #496a84;
+  font-size: 14px;
+  padding: 20px;
 }
 
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-.controls {
+.book-wrap {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 20px;
-  font-family: Arial, sans-serif;
+  gap: 12px;
+  padding: 10px;
+  perspective: 1800px;
 }
 
-.controls button {
-  border: 1px solid rgba(132, 168, 205, .45);
-  background: rgba(255,255,255,.65);
-  color: #607d9d;
-  border-radius: 50px;
-  width: 46px;
-  height: 46px;
-  font-size: 18px;
+.book {
+  position: relative;
+  width: min(76vw, 440px);
+  height: min(78vh, 620px);
+  transform-style: preserve-3d;
+  background: #fff;
+  box-shadow: 0 15px 40px #769ab533;
+  overflow: hidden;
+}
+
+.book canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: white;
+}
+
+#current {
+  z-index: 2;
+  transform-origin: left center;
+  backface-visibility: hidden;
+}
+
+#next {
+  z-index: 1;
+}
+
+.flip {
+  animation: turn 450ms ease-in-out;
+}
+
+@keyframes turn {
+  0%   { transform: rotateY(0); }
+  45%  { transform: rotateY(-90deg); }
+  100% { transform: rotateY(0); }
+}
+
+button {
+  border: 0;
+  background: #ffffffaa;
+  color: #54738c;
+  font-size: 26px;
+  width: 38px;
+  height: 50px;
+  border-radius: 12px;
   cursor: pointer;
-  transition: .25s ease;
-  box-shadow: 0 4px 14px rgba(111, 151, 192, .10);
 }
 
-.controls button:active {
-  transform: scale(.92);
+button:disabled {
+  opacity: 0.25;
 }
 
-.controls button:disabled {
-  opacity: .35;
-}
-
-#page-number {
-  font-size: 12px;
-  letter-spacing: 1px;
-  min-width: 64px;
-  text-align: center;
-  color: #7890ac;
-}
-
-.error {
-  display: none;
-  max-width: 300px;
-  text-align: center;
-  line-height: 1.7;
-  font-family: Arial, sans-serif;
+#counter {
+  margin-top: 14px;
   font-size: 13px;
-  color: #8b7890;
+  color: #5c7890;
+}
+
+#error {
+  display: none;
+  color: #59758a;
+  padding: 25px;
+  font-size: 14px;
 }
 
 @media (max-width: 600px) {
-  main {
-    padding: 16px 8px;
-    gap: 16px;
+  .book {
+    width: 78vw;
+    height: 72vh;
   }
 
-  .book-area {
-    min-height: 250px;
+  .book-wrap {
+    gap: 5px;
+    padding: 4px;
   }
 
-  .controls {
-    gap: 24px;
-  }
-}
-
-@media (max-height: 500px) and (orientation: landscape) {
-  main {
-    padding: 8px;
-    gap: 8px;
-  }
-
-  .controls button {
-    width: 38px;
-    height: 38px;
+  button {
+    width: 30px;
+    font-size: 22px;
   }
 }
 </style>
 </head>
 
 <body>
-<main>
-  <div class="book-area">
-    <div id="loader" class="loader">
-      <div class="spinner"></div>
-      Opening your scrapbook...
+
+<div id="app">
+  <div id="loading">Opening your scrapbook...</div>
+
+  <div class="book-wrap" id="bookWrap" style="display:none">
+    <button id="prev" onclick="previousPage()">‹</button>
+
+    <div class="book" id="book">
+      <canvas id="next"></canvas>
+      <canvas id="current"></canvas>
     </div>
-    <div id="book" style="display:none"></div>
+
+    <button id="nextBtn" onclick="nextPage()">›</button>
   </div>
 
-  <div class="controls" id="controls" style="display:none">
-    <button id="prev" aria-label="Previous page">‹</button>
-    <span id="page-number">1 / 14</span>
-    <button id="next" aria-label="Next page">›</button>
-  </div>
-
-  <div id="error" class="error">
-    Could not open scrapbook. Please try refreshing the page.
-  </div>
-</main>
+  <div id="counter"></div>
+  <div id="error"></div>
+</div>
 
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc =
   "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
-let flipBook;
+let pdf;
+let pageNumber = 1;
+let totalPages = 0;
+let busy = false;
 
-async function openScrapbook() {
+const currentCanvas = document.getElementById("current");
+const nextCanvas = document.getElementById("next");
+const book = document.getElementById("book");
+
+async function renderPage(num, canvas) {
+  const page = await pdf.getPage(num);
+  const context = canvas.getContext("2d");
+
+  const base = page.getViewport({ scale: 1 });
+  const availableWidth = book.clientWidth;
+  const availableHeight = book.clientHeight;
+
+  const scale = Math.min(
+    availableWidth / base.width,
+    availableHeight / base.height
+  );
+
+  const viewport = page.getViewport({ scale });
+
+  canvas.width = viewport.width;
+  canvas.height = viewport.height;
+
+  await page.render({
+    canvasContext: context,
+    viewport: viewport
+  }).promise;
+}
+
+async function updateBook() {
+  await renderPage(pageNumber, currentCanvas);
+
+  document.getElementById("counter").textContent =
+    pageNumber + " / " + totalPages;
+
+  document.getElementById("prev").disabled = pageNumber <= 1;
+  document.getElementById("nextBtn").disabled = pageNumber >= totalPages;
+}
+
+async function nextPage() {
+  if (busy || pageNumber >= totalPages) return;
+  busy = true;
+
   try {
-    const pdf = await pdfjsLib.getDocument("scrapbook.pdf").promise;
-    const book = document.getElementById("book");
+    await renderPage(pageNumber + 1, nextCanvas);
+    book.classList.remove("flip");
+    void book.offsetWidth;
+    book.classList.add("flip");
 
-    // Render all PDF pages
-    for (let i = 1; i <= pdf.numPages; i++) {
-      const page = await pdf.getPage(i);
-      const viewport = page.getViewport({ scale: 1.5 });
+    await new Promise(resolve => setTimeout(resolve, 220));
 
-      const canvas = document.createElement("canvas");
-      const context = canvas.getContext("2d");
-      canvas.width = viewport.width;
-      canvas.height = viewport.height;
+    pageNumber++;
+    await updateBook();
 
-      await page.render({
-        canvasContext: context,
-        viewport: viewport
-      }).promise;
+    await new Promise(resolve => setTimeout(resolve, 230));
+  } catch (e) {
+    console.error(e);
+  }
 
-      const pageElement = document.createElement("div");
-      pageElement.className = "page";
-      pageElement.appendChild(canvas);
-      book.appendChild(pageElement);
-    }
+  book.classList.remove("flip");
+  busy = false;
+}
 
-    document.getElementById("loader").style.display = "none";
-    book.style.display = "block";
+async function previousPage() {
+  if (busy || pageNumber <= 1) return;
+  busy = true;
 
-    flipBook = new St.PageFlip(book, {
-      width: 420,
-      height: 594,
-      size: "stretch",
-      minWidth: 280,
-      maxWidth: 900,
-      minHeight: 360,
-      maxHeight: 1200,
-      usePortrait: true,
-      showCover: false,
-      mobileScrollSupport: false,
-      drawShadow: true,
-      maxShadowOpacity: 0.32,
-      flippingTime: 900,
-      autoSize: true,
-      startPage: 0
-    });
+  try {
+    pageNumber--;
+    await updateBook();
+  } catch (e) {
+    console.error(e);
+  }
 
-    flipBook.loadFromHTML(book.querySelectorAll(".page"));
+  busy = false;
+}
 
-    document.getElementById("controls").style.display = "flex";
+async function start() {
+  try {
+    pdf = await pdfjsLib.getDocument("scrapbook.pdf").promise;
+    totalPages = pdf.numPages;
 
-    flipBook.on("flip", (event) => {
-      updateControls(event.data);
-    });
+    document.getElementById("loading").style.display = "none";
+    document.getElementById("bookWrap").style.display = "flex";
 
-    updateControls(0);
-
-    document.getElementById("prev").onclick = () => flipBook.flipPrev();
-    document.getElementById("next").onclick = () => flipBook.flipNext();
-
-  } catch (err) {
-    console.error(err);
-    document.getElementById("loader").style.display = "none";
-    document.getElementById("error").style.display = "block";
+    await updateBook();
+  } catch (e) {
+    console.error(e);
+    document.getElementById("loading").style.display = "none";
+    const error = document.getElementById("error");
+    error.style.display = "block";
+    error.textContent =
+      "Couldn't open the scrapbook. Please refresh and try again.";
   }
 }
 
-function updateControls(pageIndex) {
-  const total = flipBook.getPageCount();
-  const current = pageIndex + 1;
+// Swipe support
+let touchStartX = 0;
 
-  document.getElementById("page-number").textContent =
-    current + " / " + total;
+book.addEventListener("touchstart", e => {
+  touchStartX = e.changedTouches[0].screenX;
+}, { passive: true });
 
-  document.getElementById("prev").disabled = pageIndex <= 0;
-  document.getElementById("next").disabled = pageIndex >= total - 1;
-}
+book.addEventListener("touchend", e => {
+  const difference = e.changedTouches[0].screenX - touchStartX;
 
-openScrapbook();
+  if (difference < -50) nextPage();
+  if (difference > 50) previousPage();
+}, { passive: true });
+
+// Keyboard support
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowRight") nextPage();
+  if (e.key === "ArrowLeft") previousPage();
+});
+
+start();
 </script>
+
 </body>
-  </html>
-  
+</html>
