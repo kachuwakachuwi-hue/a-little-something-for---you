@@ -46,6 +46,7 @@ body {
   background: transparent;
   box-shadow: 0 12px 35px #55758e30;
   flex-shrink: 0;
+  perspective: 1600px;
 }
 
 .page {
@@ -76,39 +77,85 @@ body {
   height: 100%;
 }
 
-#rightPage.turn-next {
-  animation: turnNext .42s ease-in-out;
+/* 3D flipping sheet */
+
+#flipSheet {
+  display: none;
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  z-index: 5;
+  transform-style: preserve-3d;
+  pointer-events: none;
 }
 
-#rightPage.turn-back {
-  animation: turnBack .42s ease-in-out;
+#flipSheet.next {
+  left: 50%;
+  transform-origin: left center;
+  animation: flipForward .75s ease-in-out forwards;
 }
 
-@keyframes turnNext {
+#flipSheet.back {
+  left: 0;
+  transform-origin: right center;
+  animation: flipBackward .75s ease-in-out forwards;
+}
+
+#flipSheet.nextCoverBack {
+  left: 50%;
+  transform-origin: left center;
+  animation: flipForward .75s ease-in-out forwards;
+}
+
+.flip-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #f8fcff;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-face canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.flip-back {
+  transform: rotateY(180deg);
+}
+
+@keyframes flipForward {
   0% {
-    transform: perspective(1000px) rotateY(0);
+    transform: rotateY(0deg);
   }
-  50% {
-    transform: perspective(1000px) rotateY(-12deg);
-    filter: brightness(.88);
+  45% {
+    box-shadow: -8px 0 18px #385d7830;
   }
   100% {
-    transform: perspective(1000px) rotateY(0);
+    transform: rotateY(-180deg);
+    box-shadow: none;
   }
 }
 
-@keyframes turnBack {
+@keyframes flipBackward {
   0% {
-    transform: perspective(1000px) rotateY(0);
+    transform: rotateY(0deg);
   }
-  50% {
-    transform: perspective(1000px) rotateY(12deg);
-    filter: brightness(.88);
+  45% {
+    box-shadow: 8px 0 18px #385d7830;
   }
   100% {
-    transform: perspective(1000px) rotateY(0);
+    transform: rotateY(180deg);
+    box-shadow: none;
   }
 }
+
+/* Controls */
 
 #controls {
   display: flex;
@@ -186,11 +233,13 @@ body {
 </head>
 
 <body>
+
 <div id="app">
 
   <div id="loading">Opening your scrapbook...</div>
 
   <div id="book" style="display:none">
+
     <div class="page" id="leftPage">
       <canvas id="leftCanvas"></canvas>
     </div>
@@ -198,9 +247,23 @@ body {
     <div class="page" id="rightPage">
       <canvas id="rightCanvas"></canvas>
     </div>
+
+    <div id="flipSheet">
+
+      <div class="flip-face flip-front">
+        <canvas id="flipFront"></canvas>
+      </div>
+
+      <div class="flip-face flip-back">
+        <canvas id="flipBack"></canvas>
+      </div>
+
+    </div>
+
   </div>
 
   <div id="controls" style="display:none">
+
     <button class="arrow-btn" id="backBtn"
             aria-label="Previous pages"
             title="Previous pages">‹</button>
@@ -208,6 +271,7 @@ body {
     <button class="arrow-btn" id="nextBtn"
             aria-label="Next pages"
             title="Next pages">›</button>
+
   </div>
 
   <button id="musicBtn" style="display:none">
@@ -223,9 +287,11 @@ body {
   <div id="counter"></div>
 
   <div id="error" style="display:none"></div>
+
 </div>
 
 <script>
+
 pdfjsLib.GlobalWorkerOptions.workerSrc =
   "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
@@ -237,20 +303,28 @@ let pageHeight = 0;
 let busy = false;
 
 const book = document.getElementById("book");
+
 const leftCanvas = document.getElementById("leftCanvas");
 const rightCanvas = document.getElementById("rightCanvas");
-const rightPage = document.getElementById("rightPage");
+
+const flipSheet = document.getElementById("flipSheet");
+const flipFront = document.getElementById("flipFront");
+const flipBack = document.getElementById("flipBack");
 
 const music = document.getElementById("backgroundMusic");
 const musicBtn = document.getElementById("musicBtn");
 
 function makeViews(total) {
+
   const result = [];
 
   // Front cover
-  result.push({ left: null, right: 1 });
+  result.push({
+    left: null,
+    right: 1
+  });
 
-  // Inside double-page spreads
+  // Inside spreads
   for (let p = 2; p <= total - 2; p += 2) {
     result.push({
       left: p,
@@ -269,9 +343,12 @@ function makeViews(total) {
   return result;
 }
 
-// Render PDF page into a temporary canvas
+// Render a PDF page into a temporary canvas
+
 async function renderPage(number) {
+
   const page = await pdf.getPage(number);
+
   const base = page.getViewport({ scale: 1 });
 
   const scale = Math.min(
@@ -280,14 +357,15 @@ async function renderPage(number) {
   );
 
   const viewport = page.getViewport({ scale });
+
   const ratio = window.devicePixelRatio || 1;
 
-  const tempCanvas = document.createElement("canvas");
+  const canvas = document.createElement("canvas");
 
-  tempCanvas.width = Math.round(viewport.width * ratio);
-  tempCanvas.height = Math.round(viewport.height * ratio);
+  canvas.width = Math.round(viewport.width * ratio);
+  canvas.height = Math.round(viewport.height * ratio);
 
-  const context = tempCanvas.getContext("2d");
+  const context = canvas.getContext("2d");
 
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
 
@@ -296,11 +374,13 @@ async function renderPage(number) {
     viewport: viewport
   }).promise;
 
-  return tempCanvas;
+  return canvas;
 }
 
-// Display completed canvas
+// Copy canvas
+
 function showCanvas(source, destination) {
+
   destination.width = source.width;
   destination.height = source.height;
 
@@ -315,7 +395,22 @@ function showCanvas(source, destination) {
   context.drawImage(source, 0, 0);
 }
 
+// Copy an existing displayed canvas
+
+function cloneCanvas(source) {
+
+  const copy = document.createElement("canvas");
+
+  copy.width = source.width;
+  copy.height = source.height;
+
+  copy.getContext("2d").drawImage(source, 0, 0);
+
+  return copy;
+}
+
 function clearCanvas(canvas) {
+
   const context = canvas.getContext("2d");
 
   context.clearRect(
@@ -325,20 +420,31 @@ function clearCanvas(canvas) {
   );
 }
 
-// Render both pages together
-async function drawView(index) {
+// Update page counter and controls
+
+function updateControls(index) {
+
   const view = views[index];
 
-  const leftPromise = view.left
-    ? renderPage(view.left)
-    : Promise.resolve(null);
+  const label = view.left
+    ? view.left + "–" + view.right
+    : "Page " + view.right;
 
-  const rightPromise = renderPage(view.right);
+  document.getElementById("counter").textContent =
+    label + "  •  " + (index + 1) + " / " + views.length;
 
-  const [leftResult, rightResult] = await Promise.all([
-    leftPromise,
-    rightPromise
-  ]);
+  document.getElementById("backBtn").disabled =
+    index === 0;
+
+  document.getElementById("nextBtn").disabled =
+    index === views.length - 1;
+}
+
+// Display a completed spread
+
+function displayView(index, leftResult, rightResult) {
+
+  const view = views[index];
 
   book.classList.toggle("single", !view.left);
 
@@ -355,21 +461,33 @@ async function drawView(index) {
 
   showCanvas(rightResult, rightCanvas);
 
-  const label = view.left
-    ? view.left + "–" + view.right
-    : "Page " + view.right;
-
-  document.getElementById("counter").textContent =
-    label + "  •  " + (index + 1) + " / " + views.length;
-
-  document.getElementById("backBtn").disabled =
-    index === 0;
-
-  document.getElementById("nextBtn").disabled =
-    index === views.length - 1;
+  updateControls(index);
 }
 
+// Render both pages together
+
+async function drawView(index) {
+
+  const view = views[index];
+
+  const leftPromise = view.left
+    ? renderPage(view.left)
+    : Promise.resolve(null);
+
+  const rightPromise = renderPage(view.right);
+
+  const [leftResult, rightResult] = await Promise.all([
+    leftPromise,
+    rightPromise
+  ]);
+
+  displayView(index, leftResult, rightResult);
+}
+
+// Prepare and perform realistic page flip
+
 async function changePage(direction) {
+
   if (busy) return;
 
   const target = viewIndex + direction;
@@ -378,45 +496,168 @@ async function changePage(direction) {
 
   busy = true;
 
-  rightPage.classList.remove("turn-next", "turn-back");
-  void rightPage.offsetWidth;
-
-  rightPage.classList.add(
-    direction > 0 ? "turn-next" : "turn-back"
-  );
+  const currentView = views[viewIndex];
+  const targetView = views[target];
 
   try {
-    await drawView(target);
-    viewIndex = target;
-  } catch (error) {
-    console.error(error);
-  }
 
-  setTimeout(() => {
-    rightPage.classList.remove("turn-next", "turn-back");
+    // Render destination pages and reverse side together
+
+    const targetLeftPromise = targetView.left
+      ? renderPage(targetView.left)
+      : Promise.resolve(null);
+
+    const targetRightPromise = renderPage(targetView.right);
+
+    let frontSource;
+    let backNumber;
+    let flipType;
+
+    if (direction > 0) {
+
+      // Forward: right page turns left
+
+      frontSource = cloneCanvas(rightCanvas);
+
+      backNumber = targetView.left || targetView.right;
+
+      flipType = "next";
+
+    } else if (currentView.left) {
+
+      // Backward: left page turns right
+
+      frontSource = cloneCanvas(leftCanvas);
+
+      backNumber = targetView.right;
+
+      flipType = "back";
+
+    } else {
+
+      // Returning from the back cover
+
+      frontSource = cloneCanvas(rightCanvas);
+
+      backNumber = targetView.right;
+
+      flipType = "nextCoverBack";
+    }
+
+    const backPromise = renderPage(backNumber);
+
+    const [targetLeft, targetRight, backResult] =
+      await Promise.all([
+        targetLeftPromise,
+        targetRightPromise,
+        backPromise
+      ]);
+
+    // Set the two faces of the flipping sheet
+
+    showCanvas(frontSource, flipFront);
+    showCanvas(backResult, flipBack);
+
+    // Prepare pages underneath the flipping sheet
+
+    book.classList.remove("single");
+
+    book.style.width = (pageWidth * 2) + "px";
+    book.style.height = pageHeight + "px";
+
+    if (direction > 0) {
+
+      if (!currentView.left) {
+        clearCanvas(leftCanvas);
+      }
+
+      if (targetView.left) {
+        showCanvas(targetRight, rightCanvas);
+      } else {
+        clearCanvas(rightCanvas);
+      }
+
+    } else {
+
+      if (targetLeft) {
+        showCanvas(targetLeft, leftCanvas);
+      } else {
+        clearCanvas(leftCanvas);
+      }
+
+      if (!currentView.left) {
+        clearCanvas(rightCanvas);
+      }
+    }
+
+    // Start 3D animation
+
+    flipSheet.className = "";
+    flipSheet.style.display = "block";
+
+    void flipSheet.offsetWidth;
+
+    flipSheet.classList.add(flipType);
+
+    // Wait for the flip to finish
+
+    await new Promise(resolve => setTimeout(resolve, 780));
+
+    // Show the final spread
+
+    flipSheet.style.display = "none";
+    flipSheet.className = "";
+
+    displayView(target, targetLeft, targetRight);
+
+    viewIndex = target;
+
+  } catch (error) {
+
+    console.error(error);
+
+    await drawView(viewIndex);
+
+  } finally {
+
+    flipSheet.style.display = "none";
+    flipSheet.className = "";
+
     busy = false;
-  }, 430);
+  }
 }
 
-// Arrow button navigation only
+// Navigation buttons
+
 document.getElementById("backBtn").onclick =
   () => changePage(-1);
 
 document.getElementById("nextBtn").onclick =
   () => changePage(1);
 
-// Music play and pause
+// Music controls
+
 musicBtn.onclick = async () => {
+
   if (music.paused) {
+
     try {
+
       await music.play();
+
       musicBtn.textContent = "♫ Pause Music";
+
     } catch (error) {
+
       musicBtn.textContent = "Unable to Play Music";
+
       console.error(error);
     }
+
   } else {
+
     music.pause();
+
     musicBtn.textContent = "♫ Play Music";
   }
 };
@@ -430,16 +671,28 @@ music.addEventListener("play", () => {
 });
 
 // Keyboard navigation
+
 document.addEventListener("keydown", event => {
-  if (event.key === "ArrowRight") changePage(1);
-  if (event.key === "ArrowLeft") changePage(-1);
+
+  if (event.key === "ArrowRight") {
+    changePage(1);
+  }
+
+  if (event.key === "ArrowLeft") {
+    changePage(-1);
+  }
 });
 
+// Resize book
+
 async function resizeBook() {
+
   if (!pdf || busy) return;
 
   const first = await pdf.getPage(1);
+
   const base = first.getViewport({ scale: 1 });
+
   const aspect = base.width / base.height;
 
   const availableWidth = window.innerWidth * .94;
@@ -453,13 +706,18 @@ async function resizeBook() {
   pageHeight = pageWidth / aspect;
 
   views = makeViews(pdf.numPages);
+
   viewIndex = 0;
 
   await drawView(0);
 }
 
+// Start scrapbook
+
 async function start() {
+
   try {
+
     pdf = await pdfjsLib.getDocument("scrapbook.pdf").promise;
 
     document.getElementById("loading").style.display = "none";
@@ -473,6 +731,7 @@ async function start() {
     await resizeBook();
 
   } catch (error) {
+
     console.error(error);
 
     document.getElementById("loading").style.display = "none";
@@ -491,13 +750,17 @@ start();
 let resizeTimer;
 
 window.addEventListener("resize", () => {
+
   clearTimeout(resizeTimer);
 
   resizeTimer = setTimeout(() => {
     resizeBook();
   }, 350);
+
 });
+
 </script>
+
 </body>
   </html>
   
