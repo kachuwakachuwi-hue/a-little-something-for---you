@@ -43,7 +43,7 @@ body {
   display: flex;
   position: relative;
   overflow: hidden;
-  background: transparent;
+  background: radial-gradient(circle, #eff9ff, #c7e2f3);
   box-shadow: 0 12px 35px #55758e30;
   flex-shrink: 0;
   perspective: 1600px;
@@ -456,7 +456,6 @@ async function changePage(direction) {
 
   busy = true;
 
-  const currentView = views[viewIndex];
   const targetView = views[target];
 
   try {
@@ -488,6 +487,11 @@ async function changePage(direction) {
       backSource = targetLeft;
       flipType = "next";
 
+      // Keep the current left page visible.
+      // Only prepare the next right page underneath.
+
+      showCanvas(targetRight, rightCanvas);
+
     } else {
 
       // Backward: current left page flips to the right
@@ -495,18 +499,19 @@ async function changePage(direction) {
       frontSource = cloneCanvas(leftCanvas);
       backSource = targetRight;
       flipType = "back";
+
+      // Only prepare the previous left page underneath.
+      // Keep the current right page visible.
+
+      showCanvas(targetLeft, leftCanvas);
     }
-
-    // Display destination spread underneath the turning page
-
-    displayView(target, targetLeft, targetRight);
 
     // Prepare the two faces of the turning page
 
     showCanvas(frontSource, flipFront);
     showCanvas(backSource, flipBack);
 
-    // Start flip
+    // Start the page flip
 
     flipSheet.className = "";
     flipSheet.style.display = "block";
@@ -517,14 +522,15 @@ async function changePage(direction) {
 
     await new Promise(resolve => setTimeout(resolve, 780));
 
-    // Finish transition
+    // Reveal the complete destination spread
+    // only after the page-turn animation finishes
 
     flipSheet.style.display = "none";
     flipSheet.className = "";
 
-    viewIndex = target;
+    displayView(target, targetLeft, targetRight);
 
-    updateControls(viewIndex);
+    viewIndex = target;
 
   } catch (error) {
 
